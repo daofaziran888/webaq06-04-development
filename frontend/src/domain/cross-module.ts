@@ -21,6 +21,7 @@
  */
 
 import type { EntryRow } from '@/data/types'
+import { buildEffectiveUpperDecisions } from './monitoring'
 import { allRows } from '@/data/local-store'
 import * as report from './report'
 import * as indicator from './indicator'
@@ -292,26 +293,22 @@ export function applyComplianceFilter(
     }
   }
 
-  // 指标值合规校验: 数值不能超出阈值范围
-  for (const ind of indicatorRows) {
-    const val = String(ind['当前数值'] ?? '').trim()
-    const indicatorName = String(ind['指标名称'] ?? '').trim()
-    for (const thr of thresholdRows) {
-      if (String(thr['指标名称'] ?? '').trim() !== indicatorName) continue
-      const lower = String(thr['下限值'] ?? '').trim()
-      const upper = String(thr['上限值'] ?? '').trim()
-      // 尝试数值比较
-      const valNum = parseFloat(val)
-      const lowerNum = parseFloat(lower)
-      const upperNum = parseFloat(upper)
-      if (!isNaN(valNum) && !isNaN(lowerNum) && valNum < lowerNum) {
-        violatedRules.push(`指标 "${indicatorName}" 当前值 ${val} 低于下限 ${lower}`)
-        correctedValues[indicatorName] = `修正至=${lower}`
-      }
-      if (!isNaN(valNum) && !isNaN(upperNum) && valNum > upperNum) {
-        violatedRules.push(`指标 "${indicatorName}" 当前值 ${val} 超出上限 ${upper}`)
-        correctedValues[indicatorName] = `修正至=${upper}`
-      }
+  // 指标值合规校验：按报告、监测点和指标名称选择有效阈值版本，
+  // 名称外层的普通强调标记不参与核对；每条违规都带适用依据。
+  const decisions = buildEffectiveUpperDecisions(indicatorRows, thresholdRows)
+  for (const decision of decisions) {
+    if (!decision.breached) continue
+    const indicatorName = decision.name
+    const val = decision.valueText
+    if (decision.direction === 'lower' && decision.lower != null) {
+      const lower = decision.lowerText
+      violatedRules.push(`指标 "${indicatorName}" 当前值 ${val} 低于下限 ${lower}（按监测点裁定的有效下限 ${lower}）；适用依据：${decision.basis}`)
+      correctedValues[indicatorName] = `修正至=${lower}`
+    }
+    if (decision.direction === 'upper' && decision.upper != null) {
+      const upper = decision.upperText
+      violatedRules.push(`指标 "${indicatorName}" 当前值 ${val} 超出上限 ${upper}（按监测点裁定的有效上限 ${upper}）；适用依据：${decision.basis}`)
+      correctedValues[indicatorName] = `修正至=${upper}`
     }
   }
 

@@ -15,6 +15,12 @@
       </div>
     </header>
 
+    <MonitoringPanel
+      v-if="meta.key === 'alert' || meta.key === 'threshold'"
+      :focus="meta.key === 'alert' ? 'alert' : 'threshold'"
+      @changed="reload"
+    />
+
     <!-- 跨模块交互面板 -->
     <details class="cross-module-panel" data-testid="cross-module-panel" :open="crossPanelOpen">
       <summary class="cross-panel-summary" @click.prevent="crossPanelOpen = !crossPanelOpen">
@@ -120,6 +126,12 @@
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
+            <RouterLink
+              v-if="meta.key === 'threshold'"
+              class="link threshold-detail-link"
+              :to="`/threshold/${row.id}`"
+              :data-testid="`threshold-detail-${row.id}`"
+            >阈值详情</RouterLink>
             <button
               v-for="action in meta.actions"
               :key="action"
@@ -174,6 +186,8 @@ import {
   runAction as applyAction,
 } from '@/api/local-service'
 import { allRows } from '@/data/local-store'
+import MonitoringPanel from '@/components/MonitoringPanel.vue'
+import { isMonitoringAlertRow, markMonitoringAlert } from '@/api/monitoring-service'
 import {
   getRelatedModules,
   getModuleDependencyLabel,
@@ -297,6 +311,12 @@ async function submitCreate() {
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
   try {
+    if (meta.key === 'alert' && action === '标记预警' && isMonitoringAlertRow(row)) {
+      const result = markMonitoringAlert(Number(row.id))
+      if (!result.ok) throw new Error(result.message)
+      await reload()
+      return
+    }
     const result = await applyAction(meta.key, Number(row.id), action)
     if (!result.ok) throw new Error(result.message)
     await reload()

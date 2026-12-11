@@ -1,4 +1,5 @@
 import type { EntryRow } from './types'
+import { MONITORING_SCENARIO_ROWS } from './monitoring-scenario'
 
 // 示例数据：首次打开时播种，之后浏览器里的改动优先，重置才会回到这份。
 export const SEED_ROWS: Record<string, EntryRow[]> = {
@@ -787,3 +788,8 @@ SEED_ROWS.handover.push(
     { ...SEED_ROWS.handover[0], id: 901, 报告编号: "REPO-0001", 接手分析师: "周值班", 交接编号: "HD-0911" },
     { ...SEED_ROWS.handover[0], id: 902, 报告编号: "REPO-0002", 接手分析师: "周值班（二组）", 交接编号: "HD-0911" },
 )
+
+for (const [moduleKey, rows] of Object.entries(MONITORING_SCENARIO_ROWS)) {
+  SEED_ROWS[moduleKey] = [...(SEED_ROWS[moduleKey] ?? []), ...rows]
+}
+

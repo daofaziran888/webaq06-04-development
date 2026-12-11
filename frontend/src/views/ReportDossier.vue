@@ -21,7 +21,13 @@
       </select></label>
       <label>使用范围 <select v-model="audience"><option value="review">内部复核</option><option value="public">公开副本</option></select></label>
       <label>证据说明 <textarea v-model="body" placeholder="支持段落和重点标记" required></textarea></label>
-      <button class="btn primary" type="submit">加入复核材料</button>
+      <div v-if="kind === 'alert' && selectedRow" class="alert-evidence-policy" :class="{ allowed: alertPolicy?.allowed }" data-testid="alert-evidence-policy">
+        {{ alertPolicy?.message }}
+      </div>
+      <button v-if="kind === 'alert'" class="btn" type="button" data-testid="fill-alert-receipt" @click="fillAlertReceipt">
+        填入/刷新预警回执
+      </button>
+      <button class="btn primary" type="submit" data-testid="add-evidence">加入复核材料</button>
     </form>
     <p role="status">{{ message }}</p>
     <section aria-label="复核材料">
@@ -59,12 +65,15 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { listRows } from '@/data/local-store'
 import DossierContent from './DossierContent.vue'
 import { publicEditionDocument } from '@/dossier/edition'
 import { addEvidence, archiveEdition, eligibleSections, evidenceKinds, issueEdition, readDossier, saveDossier } from '@/dossier/records'
+import { buildAlertReceipt, evaluateAlertEvidence } from '@/domain/monitoring'
 import type { Edition, EvidenceKind, Section } from '@/dossier/records'
 
+const route = useRoute()
 const reports = listRows('report')
 const report = ref(String(reports[0]?.['报告编号'] ?? ''))
 const kind = ref<EvidenceKind>('indicator')
@@ -76,6 +85,27 @@ const message = ref('')
 const decisions = { pending: '待复核', accepted: '已确认', returned: '已退回' }
 const availableRows = computed(() => listRows(kind.value).filter(row => String(row['报告编号'] ?? '') === report.value))
 const publicSections = computed(() => eligibleSections(dossier.value))
+const selectedRow = computed(() => availableRows.value.find(row => String(row.id) === source.value) ?? null)
+const alertPolicy = computed(() => kind.value === 'alert' && selectedRow.value ? evaluateAlertEvidence(selectedRow.value) : null)
+
+function fillAlertReceipt() {
+  if (kind.value === 'alert' && selectedRow.value) body.value = buildAlertReceipt(selectedRow.value)
+}
+
+function applyRouteQuery() {
+  const query = route.query
+  if (typeof query.report === 'string' && reports.some(row => String(row['报告编号']) === query.report)) {
+    report.value = query.report
+  }
+  if (typeof query.kind === 'string' && Object.prototype.hasOwnProperty.call(evidenceKinds, query.kind)) {
+    kind.value = query.kind as EvidenceKind
+  }
+  if (typeof query.source === 'string') source.value = query.source
+  if (query.receipt && selectedRow.value && kind.value === 'alert') {
+    body.value = buildAlertReceipt(selectedRow.value)
+  }
+}
+applyRouteQuery()
 
 watch(kind, () => { source.value = '' })
 watch(report, value => {
@@ -134,4 +164,15 @@ function download(edition: Edition) {
 .evidence-form textarea { width: min(38rem, 65vw); min-height: 5rem; }
 .evidence-card { border: 1px solid #c3c8d2; padding: .8rem; margin: .5rem 0; }
 .evidence-card .btn { margin-right: .4rem; }
+.alert-evidence-policy {
+  max-width: min(46rem, 90vw);
+  padding: 8px 10px;
+  border: 1px solid #e4c77a;
+  background: #fffdf5;
+  border-radius: 6px;
+  color: #8a5a00;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.alert-evidence-policy.allowed { border-color: #9fc7ad; background: #f1f8f3; color: #175849; }
 </style>

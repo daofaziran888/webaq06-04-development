@@ -1,5 +1,6 @@
 import type { EntryRow } from '@/data/types'
 import { hasReportContent } from './content'
+import { evaluateAlertEvidence } from '@/domain/monitoring'
 
 export const evidenceKinds = {
   indicator: { label: '指标采集', title: '指标名称', detail: '当前数值' },
@@ -51,6 +52,10 @@ export function saveDossier(report: string, dossier: Dossier): void {
 
 export function addEvidence(dossier: Dossier, kind: EvidenceKind, row: EntryRow, body: string, audience: Section['audience']): Dossier {
   if (!hasReportContent(body, 'review')) throw new Error('证据说明需要可见正文。')
+  if (kind === 'alert') {
+    const policy = evaluateAlertEvidence(row)
+    if (!policy.allowed) throw new Error(policy.message)
+  }
   const fields = evidenceKinds[kind]
   const section = {
     id: crypto.randomUUID(), kind, source: Number(row.id), title: String(row[fields.title] || `记录 ${row.id}`),

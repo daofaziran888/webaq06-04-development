@@ -193,6 +193,10 @@ h2 {
 .row-actions {
   flex-wrap: wrap;
 }
+.threshold-detail-link {
+  margin-right: 8px;
+  font-weight: 600;
+}
 .row-actions .link {
   text-align: left;
   white-space: nowrap;
